@@ -1,6 +1,8 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
 const sequelize = require('./config/db');
+const authRoutes = require('./routes/auth');
+const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 app.use(express.json());
@@ -20,19 +22,15 @@ app.get('/health', async (req, res) => {
   }
 });
 
+app.use('/api/v1/auth', authRoutes);
+
 // Endpoint tidak ditemukan
 app.use((req, res) => {
   res.status(404).json({ message: 'Endpoint tidak ditemukan' });
 });
 
-// Penanganan error
-app.use((err, req, res, next) => {
-  console.error(err);
-  const status = err.status || 500;
-  res.status(status).json({
-    message: status < 500 ? 'Permintaan tidak valid' : 'Terjadi kesalahan server',
-  });
-});
+// Penanganan error (harus paling akhir)
+app.use(errorHandler);
 
 // listen hanya saat dijalankan langsung; di Vercel app diekspor
 if (require.main === module) {
