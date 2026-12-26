@@ -1,7 +1,7 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
 const sequelize = require('./config/db');
-const authRoutes = require('./routes/auth');
+const routes = require('./routes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -22,7 +22,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
-app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1', routes);
 
 // Endpoint tidak ditemukan
 app.use((req, res) => {
