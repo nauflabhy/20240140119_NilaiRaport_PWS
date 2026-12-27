@@ -8,5 +8,6 @@ router.use('/students', require('./student'));
 
 router.use('/grades', require('./grade'));
 router.use(require('./report'));
+router.use('/chatbot', require('./chatbot'));
 
 module.exports = router;
