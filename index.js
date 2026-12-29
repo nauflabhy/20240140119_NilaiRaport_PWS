@@ -1,7 +1,6 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
 const sequelize = require('./config/db');
-const swaggerUi = require('swagger-ui-express');
 const openapi = require('./docs/openapi');
 const routes = require('./routes');
 const errorHandler = require('./middleware/errorHandler');
@@ -25,11 +24,25 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Dokumentasi API. CSS diambil dari CDN agar tampilan tetap benar di Vercel
-const swaggerOptions = {
-  customCssUrl: 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css',
-};
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapi, swaggerOptions));
+// Dokumentasi API. File Swagger UI diambil dari CDN agar jalan di Vercel
+const CDN = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14';
+app.get('/api-docs.json', (req, res) => res.json(openapi));
+app.get('/api-docs', (req, res) => {
+  res.send(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dokumentasi API Nilai Raport</title>
+  <link rel="stylesheet" href="${CDN}/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="${CDN}/swagger-ui-bundle.js"></script>
+  <script>SwaggerUIBundle({ url: '/api-docs.json', dom_id: '#swagger-ui' });</script>
+</body>
+</html>`);
+});
 
 app.use('/api/v1', routes);
 
