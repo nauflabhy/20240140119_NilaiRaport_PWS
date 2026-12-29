@@ -13,6 +13,10 @@
   button { background: #1d4ed8; color: #fff; border: 0; cursor: pointer; }
   button:disabled { opacity: .5; }
   #login { padding: 24px; display: grid; gap: 12px; }
+  #register-options { display: grid; gap: 8px; }
+  #register { padding: 24px; display: grid; gap: 12px; }
+  #register-actions { display: flex; gap: 8px; }
+  #register-actions button { flex: 1; }
   #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
   .msg { padding: 10px 14px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -21,6 +25,8 @@
   #form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #e2e8f0; }
   #form input { flex: 1; min-width: 0; }
   #error { color: #b91c1c; margin: 0; }
+  #register-error { color: #b91c1c; margin: 0; }
+  #notice { color: #166534; margin: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -33,6 +39,27 @@
     <input id="password" type="password" placeholder="Kata sandi" required>
     <button>Masuk</button>
     <p id="error"></p>
+    <p id="notice" hidden></p>
+    <div id="register-options">
+      <button type="button" data-register-role="guru">Daftar sebagai Guru</button>
+      <button type="button" data-register-role="siswa">Daftar sebagai Siswa</button>
+    </div>
+  </form>
+
+  <form id="register" hidden>
+    <strong id="register-title"></strong>
+    <input id="register-name" type="text" placeholder="Nama lengkap" maxlength="100" required>
+    <input id="register-email" type="email" placeholder="Email" maxlength="150" required>
+    <input id="register-password" type="password" placeholder="Kata sandi (minimal 8 karakter)" minlength="8" maxlength="72" required>
+    <input id="register-identifier" type="text" required>
+    <select id="register-class" required hidden>
+      <option value="">Pilih kelas</option>
+    </select>
+    <p id="register-error"></p>
+    <div id="register-actions">
+      <button type="submit">Daftar</button>
+      <button id="cancel-register" type="button">Kembali</button>
+    </div>
   </form>
 
   <section id="chat" hidden>
@@ -65,9 +92,74 @@
 
   function show(loggedIn) {
     $('login').hidden = loggedIn;
+    $('register').hidden = true;
     $('chat').hidden = !loggedIn;
     $('logout').hidden = !loggedIn;
   }
+
+  async function beginRegistration(role) {
+    $('register-error').textContent = '';
+    $('register-title').textContent = role === 'guru' ? 'Registrasi Guru' : 'Registrasi Siswa';
+    $('register-identifier').placeholder = role === 'guru' ? 'NIP' : 'NIS';
+    $('register-identifier').name = role === 'guru' ? 'nip' : 'nis';
+    $('register-class').hidden = role !== 'siswa';
+    $('register-class').required = role === 'siswa';
+    $('login').hidden = true;
+    $('register').hidden = false;
+
+    if (role !== 'siswa') return;
+    try {
+      const response = await fetch('/api/v1/auth/classes');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Gagal memuat daftar kelas');
+      $('register-class').replaceChildren(new Option('Pilih kelas', ''));
+      for (const item of data.data) {
+        $('register-class').add(new Option(item.name, item.id));
+      }
+    } catch (error) {
+      $('register-error').textContent = error.message || 'Gagal memuat daftar kelas';
+    }
+  }
+
+  document.querySelectorAll('[data-register-role]').forEach((button) => {
+    button.onclick = () => beginRegistration(button.dataset.registerRole);
+  });
+
+  $('cancel-register').onclick = () => {
+    $('register').hidden = true;
+    $('login').hidden = false;
+  };
+
+  $('register').onsubmit = async (event) => {
+    event.preventDefault();
+    const role = $('register-class').hidden ? 'guru' : 'siswa';
+    const identifier = role === 'guru' ? 'nip' : 'nis';
+    const body = {
+      name: $('register-name').value,
+      email: $('register-email').value,
+      password: $('register-password').value,
+      [identifier]: $('register-identifier').value,
+    };
+    if (role === 'siswa') body.classId = $('register-class').value;
+
+    try {
+      const response = await post('/auth/register/' + role, body);
+      const data = await response.json();
+      if (!response.ok) {
+        const details = data.errors ? Object.values(data.errors).join('. ') : '';
+        $('register-error').textContent = details || data.message || 'Registrasi gagal';
+        return;
+      }
+      $('register').reset();
+      $('register').hidden = true;
+      $('login').hidden = false;
+      $('notice').textContent = data.message + '. Silakan masuk.';
+      $('notice').hidden = false;
+      $('email').value = body.email;
+    } catch {
+      $('register-error').textContent = 'Server tidak dapat dihubungi';
+    }
+  };
 
   function reset(message) {
     tokens = null;
